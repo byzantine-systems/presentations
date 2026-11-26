@@ -80,6 +80,9 @@
 ;; ==========================
 ;; LATEX CONFIGURATION
 ;; ==========================
+;; For proper code highlighting
+;; (setq org-latex-listings 'minted)
+
 
 (setq org-latex-pdf-process
       (list "latexmk -pdflatex='lualatex -shell-escape -interaction nonstopmode' -pdf -f %f"))
@@ -134,6 +137,7 @@
 (org-babel-do-load-languages
  'org-babel-load-languages
  '((awk . t)
+   (d2 . t)
    (dot . t)
    (emacs-lisp . t)
    (eshell . t)
