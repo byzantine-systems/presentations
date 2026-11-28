@@ -209,10 +209,11 @@ implementation of the system's required functionality.
     :END:
 
 #+ATTR_BEAMER: :overlay +-
-+ Uma referência (não falsificável) a um objeto do kernel, protegida pelo kernel.
-+ Carrega direitos específicos do objeto, como =Read=, =Write=, =Grant= e =GrantReply=.
++ Uma referência (não falsificável) a um objeto do kernel, com direitos
+  específicos (=Read=, =Write=, =Grant= e =GrantReply=).
 + Pode ser copiada, restringida, marcada (=Badge=) e revogada.
-+ A distribuição de =capabilities= define o grafo de autoridade do sistema.
++ A distribuição de =capabilities= define o grafo de autoridade do sistema
+  (através de =CNodes=).
 
 *** Referência a objeto :BMCOL:
     :PROPERTIES:
@@ -220,60 +221,18 @@ implementation of the system's required functionality.
     :END:
 
 #+CAPTION: Uma capability nomeia um objeto e restringe como ele pode ser usado.
-#+ATTR_LATEX: :width \linewidth
+#+ATTR_LATEX: :width 0.4\linewidth
 [[file:./img/seL4_04.png]]
+
+#+CAPTION: CNode é uma estrutura de dados que gerencia capabilities [cite:@heiser2026course].
+#+ATTR_LATEX: :width 0.4\linewidth
+[[./img/seL4_cspace.png]]
 
 *** Notas do palestrante :noexport:
 + Não há um usuário =root= implícito ao qual recorrer quando uma capability está ausente.
 + Compare com um =file descriptor=, mas destaque direitos e derivação.
 + As aplicações em /userspace/ modificam o sistema fazendo requisições através de
   APIs do /kernel/.
-
-** Scheduling Contexts (SCs)
-
-#+NAME: sc-diagram
-#+BEGIN_SRC dot :file ./img/sc_diagram.png :cmdline -Kdot -Tpng :exports results
-digraph sc {
-    rankdir=LR;
-    bgcolor="transparent";
-    nodesep=0;
-    ranksep=0;
-
-    node [
-        shape=box,
-        style=filled,
-        fontname="Helvetica-Bold",
-        fontsize=24,
-        penwidth=1.5,
-        color="#000000",
-        height=1.1,
-        label=""
-    ];
-    edge [style=invis];
-
-    subgraph cluster_p1 {
-        label="período P"; fontname="Helvetica-Bold"; fontsize=22;
-        style="rounded"; color="#555555"; margin=10;
-        b1 [fillcolor="#2EAD33", fontcolor=white, width=0.9, label="B"];
-        i1 [fillcolor="#ECEFF1", width=1.5];
-    }
-    subgraph cluster_p2 {
-        label="período P"; fontname="Helvetica-Bold"; fontsize=22;
-        style="rounded"; color="#555555"; margin=10;
-        b2 [fillcolor="#2EAD33", fontcolor=white, width=0.9, label="B"];
-        i2 [fillcolor="#ECEFF1", width=1.5];
-    }
-
-    time [shape=plaintext, style="", label="tempo →", fontname="Helvetica", fontsize=22];
-
-    b1 -> i1 -> b2 -> i2 -> time;
-}
-#+END_SRC
-
-#+CAPTION: A /thread/ usa no máximo $B$ unidades de tempo de CPU a cada período $P$.
-#+ATTR_LATEX: :width \linewidth
-#+RESULTS: sc-diagram
-[[file:./img/sc_diagram.png]]
 
 ** Endpoints e ReplyObjects (RO)
 
@@ -282,7 +241,6 @@ digraph sc {
     :BEAMER_col: 0.6
     :END:
 
-#+ATTR_BEAMER: :overlay +-
 + Endpoint :: A abstração fundamental de comunicação, IPC *síncrona*.
   + O servidor identifica o cliente pelo *badge* da capability usada.
 + ReplyObject :: Um objeto do kernel separado, usado como caminho explícito de
@@ -298,26 +256,6 @@ digraph sc {
 #+ATTR_LATEX: :width \linewidth
 [[./img/seL4_ep_ro.png]]
 
-** Capability Spaces (CNodes)
-
-*** Propriedades :BMCOL:B_block:
-    :PROPERTIES:
-    :BEAMER_col: 0.6
-    :END:
-
-#+ATTR_BEAMER: :overlay +-
-+ CNodes aninhados formam a *CSpace* de uma /thread/.
-+ =Copy=, =Mint= (menos direitos + /badge/), =Move= e =Revoke=: é assim que a autoridade é
-  distribuída.
-
-*** Diagrama :BMCOL:
-    :PROPERTIES:
-    :BEAMER_col: 0.4
-    :END:
-
-#+CAPTION: CNode é uma estrutura de dados que gerencia capabilities [cite:@heiser2026course].
-#+ATTR_LATEX: :width \linewidth
-[[./img/seL4_cspace.png]]
 
 * Microkit 
 
@@ -331,8 +269,8 @@ digraph sc {
 #+ATTR_BEAMER: :overlay +-
 + É um /framework/ para construir sistemas com seL4, que oculta boa parte da complexidade.
 + Simplifica a programação ao impor um modelo de tratamento de eventos.
-+ Acaba forçando uma arquitetura estática. 
 
+# + Acaba forçando uma arquitetura estática. 
 # No momento da configuração do sistema, todos os componentes e seus Communication Channels autorizados são conhecidos.
   
 *** Diagrama :BMCOL:
@@ -645,10 +583,7 @@ digraph ppc_subgraphs {
     :END:
 
 #+ATTR_BEAMER: :overlay +-
-+ Um arquivo XML que serve de entrada para o Microkit.
 + Declara todos os =PDs=, =MRs=, =Channels=, =priorities=, e =budgets=.
-+ A raiz (=system=) oferece suporte para três elementos: =protected_domain=,
-  =memory_region=, =channel=.
 + Todos os recursos são conhecidos em tempo de compilação.
 
 *** Diagrama :BMCOL:
@@ -822,13 +757,13 @@ sup_b2 -> w8
 
 ** Analogias
 
-| seL4 / Microkit                       | Erlang / OTP               | Ideia compartilhada         |
-|---------------------------------------+----------------------------+-----------------------------|
-| Protection Domain                     | Processo BEAM              | Estado mutável isolado      |
-| Communication Channel / Endpoint      | Protocolo de mensagens     | Comunicação explícita       |
-| Tratamento de Falhas (/Parent/ / /Child/) | Supervisor OTP             | Recuperação fora do filho   |
-| Scheduling Context                    | /Reduction counting/ | Limita um turno de execução |
-| Capability                            | PID / nome registrado      | Referência a outra entidade |
+| seL4 / Microkit      | Erlang / OTP           | Ideia compartilhada         |
+|----------------------+------------------------+-----------------------------|
+| Protection Domain    | Processo BEAM          | Estado mutável isolado      |
+| CC / Endpoint        | Protocolo de mensagens | Comunicação explícita       |
+| Tratamento de Falhas | Supervisor OTP         | Recuperação                 |
+| Scheduling Context   | /Reduction counting/     | Limita um turno de execução |
+| Capability           | PID / nome registrado  | Referência a outra entidade |
 
 ** Kry10 e as exigências do ERTS
 
@@ -929,13 +864,9 @@ sup_b2 -> w8
 #+ATTR_BEAMER: :overlay +-
 + Nenhum /driver/ novo, nenhuma implementação TCP/IP nova, nenhuma libc nova.
 + Sobrou exatamente um problema: *adaptar o ERTS*.
-
-** A camada POSIX do LionsOS
-
-#+ATTR_BEAMER: :overlay +-
-+ A =libc= é um /fork/ do =musl= \rightarrow recompilar o ERTS.
-+ Já estavam disponíveis: =clock_gettime= (timer sDDF), =nanosleep= (via /cothreads/),
-  =openat=, FAT =filesystem=, e /sockets/ sobre o =lwIP=.
+  + A =libc= é um /fork/ do =musl= \rightarrow recompilar o ERTS.
+  + Já estavam disponíveis: =clock_gettime= (timer sDDF), =nanosleep= (via
+    /cothreads/), =openat=, FAT =filesystem=, e /sockets/ sobre o =lwIP=.
 
 * Citadel: BEAM sobre uma fundação verificada
 
@@ -1042,7 +973,6 @@ Ihor Kuz (Kry10), seL4 Summit 2022 e 2023 [cite: @kuz2022beam; @kuz2023crashing]
 
 O ERTS é vinculado estaticamente à =libc.a= do LionsOS, dentro do PD =beam_server=:
 
-#+ATTR_BEAMER: :overlay +-
 + Uma /syscall/ vira *chamada de função*.
 + I/O \rightarrow *filas + Notifications* (SDF).
 + Consultas de tempo viram *uma PPC* ao =timer_driver=.
@@ -1050,11 +980,24 @@ O ERTS é vinculado estaticamente à =libc.a= do LionsOS, dentro do PD =beam_ser
 
 ** Demonstração #1
 
+
+*** Controle clássico por realimentação :BMCOL:
+    :PROPERTIES:
+    :BEAMER_col: 0.2
+    :END:
+
 #+LATEX: \scriptsize
 #+begin_src shell
   run-sel4
 #+end_src
 
+*** Controle clássico por realimentação :BMCOL:
+    :PROPERTIES:
+    :BEAMER_col: 0.8
+    :END:
+
+#+ATTR_LATEX: :width 0.8\linewidth
+[[file:./img/demo.png]]
 
 ** Como o pacote da demo chegou ao =gen_tcp:recv=
 
@@ -1072,7 +1015,7 @@ O ERTS é vinculado estaticamente à =libc.a= do LionsOS, dentro do PD =beam_ser
 ** Nix builds \rightarrow Hypothesis breaks
 
 #+NAME: testbed-loop
-#+BEGIN_SRC d2 :file ./img/testbed_loop.png :cmdline --layout=elk :exports results
+#+BEGIN_SRC d2 :file ./img/testbed_loop.png :cmdline --layout=tala :exports results
 direction: right
 
 classes: {
@@ -1161,7 +1104,7 @@ generated.run -> testbed.model: "expect"
 generated.run -> testbed.interpreter: "perform"
 #+END_SRC
 
-#+ATTR_LATEX: :width 0.98\linewidth
+#+ATTR_LATEX: :width \linewidth
 #+RESULTS: testbed-loop
 [[file:./img/testbed_loop.png]]
 
