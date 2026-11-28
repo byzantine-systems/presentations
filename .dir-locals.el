@@ -7,6 +7,7 @@
       'org-babel-load-languages
          '((awk . t)
            (dot . t)
+           (d2 . t)
            (emacs-lisp . t)
            (eshell . t)
            (latex . t)

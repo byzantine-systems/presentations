@@ -1,12 +1,14 @@
 {
-  description = "Chrysopolis presentation — Org-mode + Beamer";
+  description = "Orgmode + BEAMER presentations";
 
   inputs = {
-    nixpkgs.url = "github:nixos/nixpkgs/nixos-unstable";
+    nixpkgs.url = "https://channels.nixos.org/nixos-unstable/nixexprs.tar.zst";
+
     devenv = {
       url = "github:cachix/devenv";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+
     flake-parts = {
       url = "github:hercules-ci/flake-parts";
     };
@@ -17,47 +19,42 @@
       systems = [ "x86_64-linux" "aarch64-linux" "aarch64-darwin" "x86_64-darwin" ];
       perSystem = { pkgs, system, ... }:
         let
-          # texliveSmall.withPackages
-          texenv = pkgs.texlive.combine {
-            inherit (pkgs.texlive)
-              beamer
-              beamertheme-simpleplus
-              collection-basic
-              collection-fontsextra
-              collection-fontsrecommended
-              collection-langenglish
-              collection-langportuguese
-              collection-latex
-              collection-latexextra
-              collection-mathscience
-              enumitem
-              fancyhdr
-              fontawesome
-              graphics
-              graphics-cfg
-              graphviz
-              hyphen-portuguese
-              latexmk
-              textcase
-              scheme-medium
-            ;
-          };
+          texenv = pkgs.texliveSmall.withPackages (texlive: with texlive; [
+            beamer
+            beamertheme-simpleplus
+            collection-basic
+            collection-fontsextra
+            collection-fontsrecommended
+            collection-langenglish
+            collection-langportuguese
+            collection-latex
+            collection-latexextra
+            collection-mathscience
+            enumitem
+            fancyhdr
+            fontawesome
+            graphics
+            graphics-cfg
+            graphviz
+            hyphen-portuguese
+            latexmk
+            svg
+            textcase
+            scheme-medium
+          ]);
 
           customEmacs = (pkgs.emacsPackagesFor pkgs.emacs-nox).emacsWithPackages (
             epkgs:
             (with epkgs.melpaPackages;
-              [ citeproc fontawesome htmlize ]
+              [ citeproc fontawesome htmlize ob-d2 d2-mode ]
               ++ (with epkgs.elpaPackages; [ org ])
             )
           );
 
-          # Keep the ~39M of reference PDFs (and build outputs) out of the store
-          # copy — they are research material, not build inputs.
           presentationSrc = pkgs.lib.cleanSourceWith {
             src = pkgs.lib.cleanSource ./.;
             filter = path: type:
               !(builtins.elem (baseNameOf (toString path)) [
-                "seL4"
                 "public"
                 "result"
                 "build-publish.log"
@@ -88,8 +85,10 @@
                 bash
                 coreutils
                 customEmacs
+                d2
                 gnumake
                 graphviz
+                inkscape
                 texenv
               ];
               phases = [ "unpackPhase" "buildPhase" "installPhase" ];
@@ -122,14 +121,14 @@
             ci = pkgs.mkShell {
               SOURCE_DATE_EPOCH = "${toString self.lastModified}";
               FONTCONFIG_FILE = "${fontsConf}";
-              buildInputs = with pkgs; [ gnumake customEmacs graphviz texenv ];
+              buildInputs = with pkgs; [ gnumake customEmacs graphviz inkscape texenv ];
             };
 
             default = devenv.lib.mkShell {
               inherit inputs pkgs;
               modules = [
                 ({ pkgs, lib, ... }: {
-                  packages = with pkgs; [ bash gnumake graphviz texenv ];
+                  packages = with pkgs; [ bash d2 gnumake graphviz inkscape texenv ];
 
                   env = {
                     SOURCE_DATE_EPOCH = "${toString self.lastModified}";

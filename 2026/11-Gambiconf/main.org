@@ -34,6 +34,10 @@ low-level process management, and possibly the I/O.
 + Linux: kernel monolítico, rápido, pragmático.
 + MINIX: microkernel, pequeno, portável e, sobretudo, didático.
 
+*** Notas do palestrante :noexport:
++ Onde serviços propensos a falhas deveriam ser executados?
++ Que custo o isolamento desses serviços impõe?
+
 ** A provocação de Tanenbaum
 
 #+begin_quote
@@ -50,6 +54,10 @@ want to turn MINIX in BSD UNIX off my back*.
 
 + Linux era um passo de volta aos anos 1970.
 
+*** Notas do palestrante :noexport:
++ Onde serviços propensos a falhas deveriam ser executados?
++ Que custo o isolamento desses serviços impõe?
+
 ** Linus ganhou (e com razão)
 
 #+begin_quote
@@ -60,20 +68,20 @@ looses. (...) *Linux wins heavily on points of being available now*.
 #+end_quote
 
 #+ATTR_BEAMER: :overlay +-
-+ O [[https://www.gnu.org/software/hurd/][GNU Hurd]] ainda não estava pronto, Linux estava.
++ O [[https://www.gnu.org/software/hurd/][GNU Hurd]] ainda não estava pronto; Linux estava.
   + Software facilmente disponível vence software perfeito.
 + Compatibilidade com Unix/POSIX trouxe aplicações e contribuidores.
-+ Performance em hardware real importava mais que elegância.
++ Desempenho em hardware real importava mais que elegância.
 + E os microkernels da época (*Mach*) eram *lentos* pra caramba.
 
 ** Mas Tanenbaum enxergou o problema certo
 
-*** Blast Radius :BMCOL:
+*** Raio de impacto :BMCOL:
     :PROPERTIES:
     :BEAMER_col: 0.5
     :END:
 
-    #+CAPTION: É um problema de /blast radius/
+    #+CAPTION: É um problema de raio de impacto
     #+ATTR_LATEX: :width \linewidth
     [[./img/nuclear_blast_radius.jpg]]
 
@@ -87,19 +95,25 @@ looses. (...) *Linux wins heavily on points of being available now*.
   + TCB[fn:1] importa.
 + Faltava provar que isso podia ser *rápido*.
 
+*** Notas do palestrante :noexport:
++ TCB significa "Trusted Computing Base", isto é, tudo que precisa se comportar
+  corretamente para que a reivindicação de segurança seja mantida.
++ O isolamento não torna os drivers corretos, só restringe o que um driver quebrado pode danificar.
+
 ** TCB Linux \times seL4
 
-# | Monolítico                                | Microkernel                    |
-# |-------------------------------------------+--------------------------------|
-# | drivers, FS, rede no modo privilegiado    | Mecanismos mínimos no kernel   |
-# | ~syscalls~ "baratas"                        | Comunicação explícita          |
-# | Uma falha pode comprometer todo o sistema | Serviços isolados em userspace |
-
 #+ATTR_LATEX: :width \linewidth
-#+CAPTION: Uma falha pode comprometer todo o sistema \times serviçoes isolados em =userspace=. [cite:@heiser2026whitepaper p.5 chap.2 part.2.1]
+#+CAPTION: Uma falha pode comprometer todo o sistema \times serviços isolados em =userspace=. [cite:@heiser2026whitepaper p.5 chap.2 part.2.1]
 [[./img/seL4_01.png]]
 
-* seL4
+*** Notas do palestrante :noexport:
+| Monolítico                                | Microkernel                    |
+|-------------------------------------------+--------------------------------|
+| drivers, FS, rede no modo privilegiado    | Mecanismos mínimos no kernel   |
+| ~syscalls~ "baratas"                        | Comunicação explícita          |
+| Uma falha pode comprometer todo o sistema | Serviços isolados em userspace |
+
+* A família L4
 
 ** A família do microkernel L4
 
@@ -114,7 +128,7 @@ looses. (...) *Linux wins heavily on points of being available now*.
 + *Família L4*: /Fiasco/, /Pistachio/, /OKL4/ em bilhões de modems Qualcomm, o /Secure Enclave/ da Apple.
 + *UNSW/NICTA (2009)*: Um novo L4 projetado para verificação formal [cite: @klein2009sel4].
 
-*** Intuição                                                        :BMCOL:
+*** Imagem :BMCOL:
     :PROPERTIES:
     :BEAMER_col: 0.4
     :END:
@@ -139,631 +153,83 @@ implementation of the system's required functionality.
 #+end_quote
 
 #+ATTR_BEAMER: :overlay +-
-+ O kernel é uma apenas uma /engine/ para fazer /context switching/.
++ O kernel é apenas um mecanismo para fazer troca de contexto.
 + Cada geração do L4 removeu mais coisas do kernel, e acabou ficando mais rápida.
 
-** Protection Domains (PDs)
+* seL4
 
-# Pense num PD como um processo UNIX, porém mais leve
+** seL4
 
-*** Propriedades :BMCOL:B_block:
-    :PROPERTIES:
-    :BEAMER_col: 0.6
-    :END:
-
-#+ATTR_BEAMER: :overlay +-
-+ Um ambiente para executar /user-level/ code.
-+ Entrypoints: =init=, =notify=, =protect= (opcional).
-+ Outro entrypoint (=fault=) é necessário caso o *PD* tenha filhos.
-
-*** Diagrama :BMCOL:
-    :PROPERTIES:
-    :BEAMER_col: 0.4
-    :END:
-
-#+NAME: pd-diagram
-#+BEGIN_SRC dot :file ./img/pd_diagram.png :cmdline -Kdot -Tpng :exports results
-digraph protection_domain {
-    rankdir=TB;
-    pad=0.1;
-    nodesep=0.4;
-    
-    node [
-        fontname="Courier Bold", 
-        fontsize=10,
-        shape=box, 
-        style="filled,rounded", 
-        fillcolor=white, 
-        color="#222222",
-        penwidth=1.5,
-        margin="0.4,0.15"
-    ];
-    
-    edge [style=invis];
-
-    subgraph cluster_domain {
-        label = "PROTECTION DOMAIN";
-        fontname = "Helvetica-Bold";
-        fontsize = 12;
-        fontcolor = white;
-        style = "filled,rounded";
-        fillcolor = "#4082b7";
-        color = "#002b54";
-        penwidth = 2;
-        margin = 24;
-
-        init [label="init()"];
-        notified [label="notified(...)"];
-        protected [label="protected(...)"];
-        //fault [label="fault(...)"];
-
-        init -> notified -> protected;
-    }
-}
-#+END_SRC
-
-#+CAPTION: Por padrão um PD só executa o seu próprio código e nada mais.
-#+ATTR_LATEX: :width 0.6\linewidth
-#+RESULTS: pd-diagram
-[[file:./img/pd_diagram.png]]
-
-** Memory Region (MRs)
-
-*** Propriedades :BMCOL:B_block:
-    :PROPERTIES:
-    :BEAMER_col: 0.6
-    :END:
-
-#+ATTR_BEAMER: :overlay +-
-+ Representa um bloco contínup de memória física (normal ou de um driver de dispositivo).
-+ Pode ser mapeado em um ou mais PDs (/shared buffers/, /0-copy communication/, ...).
-
-*** Diagrama :BMCOL:
-    :PROPERTIES:
-    :BEAMER_col: 0.4
-    :END:
-
-#+NAME: mr-diagram
-#+BEGIN_SRC dot :file ./img/mr_diagram.png :cmdline -Kdot -Tpng :exports results
-digraph memory_region {
-    rankdir=TB;
-    pad=0.1;
-    nodesep=0.4;
-    
-    node [
-        fontname="Courier Bold", 
-        fontsize=10,
-        shape=box, 
-        style="filled,rounded", 
-        fillcolor=white, 
-        color="#222222",
-        penwidth=1.5,
-        margin="0.4,0.15"
-    ];
-    
-    edge [style=invis];
-
-    subgraph cluster_memory_region {
-        label = "MEMORY REGION";
-        fontname = "Helvetica-Bold";
-        fontsize = 12;
-        fontcolor = white;
-        style = "filled,rounded";
-        fillcolor = "#2d8a6e";
-        color = "#003828";
-        penwidth = 2;
-        margin = 24;
-
-        size [label="size = 0x1000"];
-        page_size [label="page_size = 0x1000"];
-        phys_addr [label="phys_addr = 0x..."];
-
-        size -> page_size -> phys_addr;
-    }
-}
-#+END_SRC
++ Um microkernel orientado a /capabilities/ *formalmente especificado* [fn:2].
++ Pronúncia correta: /ess-e-ell-four/ [cite: @heiser2026whitepaper p.4 chap.1]
 
 #+ATTR_LATEX: :width 0.8\linewidth
-#+RESULTS: mr-diagram
-[[file:./img/mr_diagram.png]]
+[[file:./img/seL4.svg]]
 
-** Communication Channels (CC)
+** seL4 (Verificação)
 
-*** Propriedades :BMCOL:B_block:
-    :PROPERTIES:
-    :BEAMER_col: 0.6
-    :END:
-
-#+ATTR_BEAMER: :overlay +-
-+ Comunicação bi-direcional entre dois PDs.
-+ Comunicação síncrona (=PPCs=) e assíncrona (=Notifications=).
-
-*** Diagrama :BMCOL:
+*** Pilha de refinamento :BMCOL:
     :PROPERTIES:
     :BEAMER_col: 0.5
     :END:
 
-#+NAME: cc-diagram
-#+BEGIN_SRC dot :file ./img/cc_diagram.png :cmdline -Kdot -Tpng :exports results
-digraph cc {
-    rankdir=LR;
-    bgcolor="transparent";
-    nodesep=1.8;
-
-    node [
-        shape=box,
-        style="filled,rounded",
-        fontname="Helvetica-Bold",
-        fontsize=13,
-        height=1.2,
-        width=2.2,
-        penwidth=1.5
-    ];
-
-    edge [
-        fontname="Helvetica-Bold",
-        fontsize=12,
-        penwidth=2.5,
-        arrowhead="normal",
-        arrowtail="normal",
-        dir=both
-    ];
-
-    // Left Domain
-    pd1 [
-        label="Protection\nDomain (PD)",
-        fillcolor="#C8E6C9",
-        color="#000000",
-        fontcolor="#000000"
-    ];
-
-    // Right Domain
-    pd2 [
-        label="Protection\nDomain (PD)",
-        fillcolor="#FFE0B2",
-        color="#000000",
-        fontcolor="#000000"
-    ];
-
-    // Communication Channel
-    pd1 -> pd2 [
-        label="Communication\nChannel (CC)",
-        color="#000000",
-        fontcolor="#000000"
-    ];
-}
-#+END_SRC
-
-#+ATTR_LATEX: :width \linewidth
-#+RESULTS: cc-diagram
-[[file:./img/cc_diagram.png]]
-
-
-** Notification (I)
-
-*** Propriedades :BMCOL:B_block:
-    :PROPERTIES:
-    :BEAMER_col: 0.6
-    :END:
-
-#+ATTR_BEAMER: :overlay +-
-+ Um PD notifica outro PD sobre algum evento.
-
-*** Diagrama :BMCOL:
-    :PROPERTIES:
-    :BEAMER_col: 0.5
-    :END:
-
-#+NAME: notification-diagram
-#+BEGIN_SRC dot :file ./img/notification_diagram.png :cmdline -Kdot -Tpng :exports results
-digraph sel4_notification {
-    rankdir=TB;
-    node [fontname="Helvetica", fontsize=12];
-    edge [fontname="Helvetica", fontsize=10];
-
-    // Top tier: Protection Domains with notification flags
-    {
-        rank=same;
-        pd_green [
-            shape=box, 
-            style="filled,rounded", 
-            fillcolor="#C8E6C9", 
-            label="Protection\nDomain (PD #1)\n\n🚩 🟩 🟦 🟥", 
-            width=2.5, 
-            height=1.2
-        ];
-        
-        pd_orange [
-            shape=box, 
-            style="filled,rounded", 
-            fillcolor="#FFE0B2", 
-            label="Protection\nDomain (PD #2)\n\n🚩 🟧 🟦 🟥", 
-            width=2.5, 
-            height=1.2
-        ];
-    }
-
-    // Bottom tier: Memory Region
-    {
-        rank=same;
-        mr [
-            shape=box, 
-            style="filled,rounded", 
-            fillcolor="#B0BEC5", 
-            label="MR\n(Memory Region)", 
-            width=2, 
-            height=0.8
-        ];
-    }
-
-    // Dashed lines mapping the MR to both Protection Domains
-    pd_green -> mr [style=dashed, dir=none, constraint=true];
-    pd_orange -> mr [style=dashed, dir=none, constraint=true];
-
-    // Notification signal arrow from the orange PD to the green PD
-    pd_orange -> pd_green [
-        color="#FF8C00", 
-        penwidth=2.5, 
-        constraint=false, 
-        label=" notify ", 
-        style="solid"
-    ];
-}
-#+END_SRC
-
-#+CAPTION: PD 2 notifica sobre um =write= na MR ao PD 1.
+#+CAPTION: A corretude transitiva de ponta a ponta [cite:@klein2009sel4].
 #+ATTR_LATEX: :width 0.8\linewidth
-#+RESULTS: notification-diagram
-[[file:./img/notification_diagram.png]]
+[[file:./img/seL4_02.png]]
 
-** Notification (II)
-
-#+NAME: notification-diagram-2
-#+BEGIN_SRC dot :file ./img/notification_diagram_2.png :cmdline -Kdot -Tpng :exports results
-  digraph seL4_Architecture {
-      graph [
-          rankdir=TD,
-          nodesep=1,
-          ranksep=0.7,
-          fontname="Arial"
-      ];
-
-      node [
-          fontname="Arial-Bold",
-          fontsize=14,
-          fontcolor=white,
-          style=filled,
-          shape=box
-      ];
-
-      edge [
-          fontname="Arial-Bold",
-          fontsize=12,
-          color=black,
-          penwidth=1.8
-      ];
-
-      // Nodes
-      CLIENT [label="CLIENTE", fillcolor="#0B7F9C", width=1.8, height=0.75, fixedsize=true];
-      DRIVER [label="DRIVER", fillcolor="#0B7F9C", width=1.8, height=0.75, fixedsize=true];
-      seL4   [label="seL4", fillcolor="#2EAD33", width=4, height=0.45, fixedsize=true];
-      DEVICE [label="DISPOSITIVO", fillcolor="#000000", width=1.4, height=0.6, fixedsize=true];
-
-      // Horizontal top alignment
-      { rank=same; CLIENT; DRIVER; }
-
-      // Invisible edges to strictly lock vertical layout order (Top -> Middle -> Bottom)
-      DRIVER -> seL4 -> DEVICE [style=invis];
-
-      // Connections
-      CLIENT -> DRIVER [dir=both, label=" Channel "];
-      seL4 -> DRIVER   [label=" Notification "];
-      DEVICE -> seL4   [label=" IRQ "];
-      DRIVER -> DEVICE [label=" MR Access ", splines=true];
-  }
-#+END_SRC
-
-#+CAPTION: /IRQs/ também são modelados como eventos.
-#+ATTR_LATEX: :width 0.6\linewidth
-#+RESULTS: notification-diagram-2
-[[file:./img/notification_diagram_2.png]]
-
-
-** Protected Procedure Calls (PPCs)
-
-*** Propriedades :BMCOL:B_block:
+*** Interpretando a afirmação :BMCOL:B_block:
     :PROPERTIES:
     :BEAMER_col: 0.5
     :END:
 
 #+ATTR_BEAMER: :overlay +-
-+ Permite que um PD chame código de outro PD.
-+ O PD que faz a chamada precisa *confiar* no outro PD.
++ *Especificação Abstrata*
++ *Design Executável*: Define *como* o kernel funciona em Haskell (e Isabelle/HOL),
+  refinando a especificação abstrata.
++ *Implementação em C*
++ *Extensões:* Validação does binários ARM/RISC-V sem confiar no compilador.
++ *Verificação:* Todos os modelos, relações de estado e etapas de refinamento são
+  verificados mecanicamente em Isabelle/HOL.
 
-*** Diagrama :BMCOL:
-    :PROPERTIES:
-    :BEAMER_col: 0.5
-    :END:
+** Objetos do kernel (visão parcial)
 
-#+NAME: ppc-diagram
-#+BEGIN_SRC dot :file ./img/ppc_diagram.png :cmdline -Kdot -Tpng :exports results
-digraph ppc_subgraphs {
-    rankdir=LR;
-    node [fontname="Helvetica", fontsize=12];
-    edge [fontname="Helvetica", fontsize=10];
+| Mecanismo                           | O que o userspace decide                       |
+|-------------------------------------+------------------------------------------------|
+| Address Spaces (VSpace)             | Qual componente vê qual região de memória      |
+| Capabilities                        | Quem pode invocar ou delegar qual objeto       |
+| IPC (Endpoints, RO) e Notifications | Protocolos, filas e fronteiras de serviço      |
+| Scheduling Contexts (SC)            | /Budgets/, prioridades e política de recuperação |
+| Interrupt Objects                   | Qual driver trata qual dispositivo             |
 
-    // Left Protection Domain (Server Subgraph)
-    subgraph cluster_server {
-        label="Protection Domain (Server)";
-        style="filled,rounded";
-        fillcolor="#2196F3"; // Blue background
-        color="#1976D2";
-        fontcolor=white;
-        margin=15;
-
-        server_code [
-            shape=box, 
-            style="filled,rounded", 
-            fillcolor="#0a192f", 
-            fontcolor=white, 
-            label="f() {\n    ...\n}",
-            width=1.5,
-            height=1.2
-        ];
-    }
-
-    // Right Protection Domain (Client Subgraph)
-    subgraph cluster_client {
-        label="Protection Domain (Client)";
-        style="filled,rounded";
-        fillcolor="#B0BEC5"; // Gray background
-        color="#78909C";
-        fontcolor=black;
-        margin=15;
-
-        client_code [
-            shape=box, 
-            style="filled,rounded", 
-            fillcolor="#ECEFF1", 
-            fontcolor=black, 
-            label="f(..);\n",
-            width=1.5,
-            height=1.2
-        ];
-    }
-
-    // Edge from the client subgraph node pointing to the server subgraph node
-    client_code -> server_code [
-        label=" Protected Procedure\n Call (PPC) ", 
-        color="#333333", 
-        penwidth=2.0, 
-        style="solid",
-        arrowhead="vee"
-    ];
-}
-#+END_SRC
-
-#+CAPTION: PDs que provém um handler =protected()= são referidos como *servidores*, e os PDs que invocam a =ppcall()= são chamados de *clientes*.
-#+ATTR_LATEX: :width 0.8\linewidth
-#+RESULTS: ppc-diagram
-[[file:./img/ppc_diagram.png]]
-
-* Microkit 
-
-** Microkit (I)
+** Capabilities: autoridade explícita
 
 *** Propriedades :BMCOL:B_block:
     :PROPERTIES:
-    :BEAMER_col: 0.6
+    :BEAMER_col: 0.56
     :END:
 
 #+ATTR_BEAMER: :overlay +-
-+ É um /framework/ para construir sistemas com seL4, que oculta boa parte da complexidade.
-+ Simplifica a programação ao impor um modelo de tratamento de eventos.
-+ Acaba forçando uma arquitetura estática. 
-
-# No momento da configuração do sistema, todos os componentes e seus canais de comunicação autorizados são conhecidos.
-  
-*** Diagrama :BMCOL:
-    :PROPERTIES:
-    :BEAMER_col: 0.4
-    :END:
-
-#+CAPTION: Como as abstrações providas pelo Microkit interagem umas com as outras [cite:@heiser2026whitepaper].
-#+ATTR_LATEX: :width \linewidth
-[[./img/seL4_03.png]]
-
-** Microkit (II)
-
-#+CAPTION: Fluxograma dos estados um PD [cite: @microkitmanual].
-#+ATTR_LATEX: :width 0.5\linewidth
-[[./img/event_loop.png]]
-
-#+ATTR_BEAMER: :overlay +-
-+ Durante o /boot/ de um sistema com Microkkit, todos os PDs configurados executam
-  o /init entrypoint/.
-+ Basicamente um /loop/ de eventos.
-
-** SDF - System Description File (I)
-
-*** Propriedades :BMCOL:B_block:
-    :PROPERTIES:
-    :BEAMER_col: 0.4
-    :END:
-
-#+ATTR_BEAMER: :overlay +-
-+ Um arquivo XML que serve de entrada para o Microkit.
-+ A raiz (=system=) oferece suporte para três elementos: =protected_domain=,
-  =memory_region=, =channel=.
-
-*** Diagrama :BMCOL:
-    :PROPERTIES:
-    :BEAMER_col: 0.6
-    :END:
-
-#+CAPTION: Exemplo básico de como configurar um SDF, com apenas um PD e MR.
-#+begin_src xml
-<?xml version="1.0" encoding="UTF-8"?>
-<system>
-  <memory_region name="rtc" size="0x1000"
-                 phys_addr="0x9010000" />
-  <protection_domain name="timer_driver">
-    <program_image path="timer_driver.elf" />
-    <map mr="rtc" vaddr="0x2000000"
-         perms="rw" cached="false"
-         setvar_vaddr="rtc_base_vaddr" />
-  </protection_domain>
-</system>
-#+end_src
-
-** SDF - System Description File (II)
-
-*** Propriedades :BMCOL:B_block:
-    :PROPERTIES:
-    :BEAMER_col: 0.5
-    :END:
-
-#+ATTR_BEAMER: :overlay +-
-+ Gera um =.img= e um =report.txt=.
-
-*** Diagrama :BMCOL:
-    :PROPERTIES:
-    :BEAMER_col: 0.5
-    :END:
-
-#+CAPTION: O arquivo /SDF/ é usado para alocar objetos do kernel e gerar as /syscalls/ necessárias para fazer o /boostrap/ do sistema.
-#+ATTR_LATEX: :width \linewidth
-[[./img/seL4_05.png]]
-
-
-* Mecanismos do seL4
-
-** Capabilities
-
-*** Propriedades :BMCOL:B_block:
-    :PROPERTIES:
-    :BEAMER_col: 0.6
-    :END:
-
-#+ATTR_BEAMER: :overlay +-
-+ Carrega *direitos* (=Read=, =Write=, =Grant=, =GrantReply=)
++ Uma referência (não falsificável) a um objeto do kernel, protegida pelo kernel.
++ Carrega direitos específicos do objeto, como =Read=, =Write=, =Grant= e =GrantReply=.
 + Pode ser copiada, restringida, marcada (=Badge=) e revogada.
++ A distribuição de =capabilities= define o grafo de autoridade do sistema.
 
-# Compare com file descriptor, mas destaque direitos e derivação.
-# As aplicações em /userspace/ modificam o sistema fazendo requisições através
-# de APIs do /kernel/.
-
-*** Diagrama :BMCOL:
+*** Referência a objeto :BMCOL:
     :PROPERTIES:
-    :BEAMER_col: 0.4
+    :BEAMER_col: 0.44
     :END:
 
-#+CAPTION: /Capabilities/ são referências para um /kernel object/.
+#+CAPTION: Uma capability nomeia um objeto e restringe como ele pode ser usado.
 #+ATTR_LATEX: :width \linewidth
-[[./img/seL4_04.png]]
+[[file:./img/seL4_04.png]]
 
-** Kernel Objects
-
-*** Propriedades :BMCOL:B_block:
-    :PROPERTIES:
-    :BEAMER_col: 0.6
-    :END:
-
-+ /Threads/ (/Thread-Control Blocks/ / TCB).
-+ /Scheduling Contexts/ (SCs).
-+ /Address Spaces/.
-+ /Endpoints/ (/IPC/).
-+ /Reply Objects/ (ROs).
-+ /Notifications/.
-+ /Capability Spaces/ (CNodes).
-+ /Frames/.
-+ /Interrupt Objects/.
-+ /Untyped Memory/.
-
-*** Diagrama :BMCOL:
-    :PROPERTIES:
-    :BEAMER_col: 0.4
-    :END:
-
-#+ATTR_LATEX: :width \linewidth
-[[./img/seL4_04.png]]
-
-** Thread Control Blocks (TCBs)
-
-*** Propriedades :BMCOL:B_block:
-    :PROPERTIES:
-    :BEAMER_col: 0.55
-    :END:
-
-#+ATTR_BEAMER: :overlay +-
-+ Representa uma /thread/: registradores (SP, IP, ...) e prioridade (0--255).
-+ Liga a thread a um *CSpace*, *VSpace*, /IPC buffer/, /fault endpoint/ e /SC/.
-+ O kernel não reconhece "processos": um PD é, informalmente, a combinação de TCB + CSpace + VSpace.
-
-*** Diagrama :BMCOL:
-    :PROPERTIES:
-    :BEAMER_col: 0.45
-    :END:
-
-#+NAME: tcb-diagram
-#+BEGIN_SRC dot :file ./img/tcb_diagram.png :cmdline -Kdot -Tpng :exports results
-digraph tcb {
-    rankdir=LR;
-    bgcolor="transparent";
-    nodesep=0.25;
-    ranksep=1.1;
-
-    node [
-        shape=box,
-        style="filled,rounded",
-        fontname="Helvetica-Bold",
-        fontsize=22,
-        penwidth=1.5,
-        color="#000000",
-        width=2.6
-    ];
-    edge [penwidth=1.8, arrowhead="vee"];
-
-    tcb [label="TCB\n\nSP, IP, registradores\nprioridade", fillcolor="#4082b7", fontcolor=white, height=4.2];
-
-    cspace [label="CSpace\n(CNode raiz)", fillcolor="#FFE0B2"];
-    vspace [label="VSpace\n(PGD raiz)", fillcolor="#C8E6C9"];
-    ipcbuf [label="IPC buffer\n(Frame)", fillcolor="#B0BEC5"];
-    faultep [label="Fault EP", fillcolor="#FFE0B2"];
-    sc [label="Scheduling\nContext", fillcolor="#C8E6C9"];
-
-    tcb -> cspace;
-    tcb -> vspace;
-    tcb -> ipcbuf;
-    tcb -> faultep;
-    tcb -> sc;
-}
-#+END_SRC
-
-#+CAPTION: O TCB guarda referências para tudo o que a thread usa [cite:@heiser2026course].
-#+ATTR_LATEX: :width 0.9\linewidth
-#+RESULTS: tcb-diagram
-[[file:./img/tcb_diagram.png]]
+*** Notas do palestrante :noexport:
++ Não há um usuário =root= implícito ao qual recorrer quando uma capability está ausente.
++ Compare com um =file descriptor=, mas destaque direitos e derivação.
++ As aplicações em /userspace/ modificam o sistema fazendo requisições através de
+  APIs do /kernel/.
 
 ** Scheduling Contexts (SCs)
-
-*** Propriedades :BMCOL:B_block:
-    :PROPERTIES:
-    :BEAMER_col: 0.55
-    :END:
-
-#+ATTR_BEAMER: :overlay +-
-+ O direito de usar a CPU: um /budget/ $B$ a cada /period/ $P$.
-+ Um /TCB/ sem um /SC/ (ou sem /budget/) nunca será escalonado.
-+ Pode ser "*doado*" em uma =Call=: um servidor passivo roda no tempo do
-  cliente (~passive="true"~ no SDF).
-
-# Mecanismo para isolamento temporal: budget = period funciona como uma fatia de tempo round-robin.
-
-*** Diagrama :BMCOL:
-    :PROPERTIES:
-    :BEAMER_col: 0.45
-    :END:
 
 #+NAME: sc-diagram
 #+BEGIN_SRC dot :file ./img/sc_diagram.png :cmdline -Kdot -Tpng :exports results
@@ -804,54 +270,12 @@ digraph sc {
 }
 #+END_SRC
 
-#+CAPTION: A /thread/ usa no máximo $B$ recursos de CPU a cada período $P$. Esgotado o /budget/, sai da fila até a recarga.
+#+CAPTION: A /thread/ usa no máximo $B$ unidades de tempo de CPU a cada período $P$.
 #+ATTR_LATEX: :width \linewidth
 #+RESULTS: sc-diagram
 [[file:./img/sc_diagram.png]]
 
-** Address Spaces (VSpaces)
-
-*** Propriedades :BMCOL:B_block:
-    :PROPERTIES:
-    :BEAMER_col: 0.55
-    :END:
-
-#+ATTR_BEAMER: :overlay +-
-+ Um pequeno /wrapper/ sobre as /page tables/ do hardware: isolamento *espacial*.
-+ Mapear exige capabilities: =PageTable_Map= para tabelas, =Page_Map= para
-  /frames/.
-
-*** Diagrama :BMCOL:
-    :PROPERTIES:
-    :BEAMER_col: 0.45
-    :END:
-
-#+CAPTION: Cada nível da árvore é um objeto do kernel, mapeado por capability [cite:@heiser2026course].
-#+ATTR_LATEX: :width \linewidth
-[[./img/seL4_vspace.png]]
-
-** Endpoints
-
-*** Propriedades :BMCOL:B_block:
-    :PROPERTIES:
-    :BEAMER_col: 0.5
-    :END:
-
-#+ATTR_BEAMER: :overlay +-
-+ A abstração fundamental de comunicação: IPC *síncrona*, sem /buffer/ no kernel.
-+ /Rendezvous/: um lado bloqueia até o outro estar pronto.
-+ O servidor identifica o cliente pelo *badge* da capability usada.
-
-*** Diagrama :BMCOL:
-    :PROPERTIES:
-    :BEAMER_col: 0.5
-    :END:
-
-#+CAPTION: Sempre uma das duas /threads/ está bloqueada: é como se a /thread/ "mudasse" de /address space/ [cite:@heiser2026course].
-#+ATTR_LATEX: :width \linewidth
-[[./img/seL4_endpoint.png]]
-
-** Reply Objects (ROs)
+** Endpoints e ReplyObjects (RO)
 
 *** Propriedades :BMCOL:B_block:
     :PROPERTIES:
@@ -859,15 +283,18 @@ digraph sc {
     :END:
 
 #+ATTR_BEAMER: :overlay +-
-+ Um tipo particular de /Endpoint/, para interações entre Clientes e Servidores.
-+ A "volta" de uma =Call= é um objeto explícito: o servidor entrega um /RO/ para =Recv= / =ReplyRecv=.
++ Endpoint :: A abstração fundamental de comunicação, IPC *síncrona*.
+  + O servidor identifica o cliente pelo *badge* da capability usada.
++ ReplyObject :: Um objeto do kernel separado, usado como caminho explícito de
+  resposta para uma =Call=.
+  + O servidor usa o Reply Object ao responder, inclusive por meio de =ReplyRecv=.
 
 *** Diagrama :BMCOL:
     :PROPERTIES:
     :BEAMER_col: 0.4
     :END:
 
-#+CAPTION: Como um servidor responde para o cliente, e o SC doado volta junto com a resposta [cite:@heiser2026course].
+#+CAPTION: Como um servidor responde ao cliente e o SC doado volta com a resposta [cite:@heiser2026course].
 #+ATTR_LATEX: :width \linewidth
 [[./img/seL4_ep_ro.png]]
 
@@ -892,89 +319,9 @@ digraph sc {
 #+ATTR_LATEX: :width \linewidth
 [[./img/seL4_cspace.png]]
 
-** Frames
+* Microkit 
 
-*** Propriedades :BMCOL:B_block:
-    :PROPERTIES:
-    :BEAMER_col: 0.55
-    :END:
-
-#+ATTR_BEAMER: :overlay +-
-+ Páginas de memória física (4 KiB, 2 MiB, 1 GiB), sem semântica para o kernel.
-+ O mesmo /frame/ em duas VSpaces = memória compartilhada: base das /MRs/ do
-  Microkit e das filas do sDDF.
-
-# Registradores de dispositivos (MMIO) também são /frames/.
-
-*** Diagrama :BMCOL:
-    :PROPERTIES:
-    :BEAMER_col: 0.45
-    :END:
-
-#+NAME: frame-diagram
-#+BEGIN_SRC dot :file ./img/frame_diagram.png :cmdline -Kdot -Tpng :exports results
-digraph frames {
-    rankdir=TB;
-    bgcolor="transparent";
-    nodesep=0.6;
-    ranksep=0.8;
-
-    node [
-        shape=box,
-        style="filled,rounded",
-        fontname="Helvetica-Bold",
-        fontsize=14,
-        penwidth=1.5,
-        color="#000000"
-    ];
-    edge [fontname="Helvetica", fontsize=12, penwidth=1.8, arrowhead="vee"];
-
-    subgraph cluster_a {
-        label="VSpace do PD #1"; fontname="Helvetica-Bold"; fontsize=13;
-        style="filled,rounded"; fillcolor="#C8E6C9"; color="#000000";
-        cap_a [label="frame cap\n(RW)", fillcolor=white];
-    }
-
-    subgraph cluster_b {
-        label="VSpace do PD #2"; fontname="Helvetica-Bold"; fontsize=13;
-        style="filled,rounded"; fillcolor="#FFE0B2"; color="#000000";
-        cap_b [label="frame cap\n(R)", fillcolor=white];
-    }
-
-    frame [label="Frame\n(memória física)", fillcolor="#B0BEC5", width=2.2];
-
-    cap_a -> frame [label=" Page_Map "];
-    cap_b -> frame [label=" Page_Map "];
-}
-#+END_SRC
-
-#+CAPTION: Cada mapeamento precisa da sua própria capability, mesmo para um mesmo /frame/ [cite:@heiser2026course].
-#+ATTR_LATEX: :width 0.9\linewidth
-#+RESULTS: frame-diagram
-[[file:./img/frame_diagram.png]]
-
-** Interrupt Objects
-
-*** Propriedades :BMCOL:B_block:
-    :PROPERTIES:
-    :BEAMER_col: 0.5
-    :END:
-
-#+ATTR_BEAMER: :overlay +-
-+ =IRQControl=: único, entregue à /root task/; só serve para criar =IRQHandler=.
-+ =IRQHandler=: liga a IRQ a uma /notification/ e faz o =Ack=.
-+ No Microkit, uma IRQ é só mais um canal: =notified()= + =microkit_irq_ack()=.
-
-*** Diagrama :BMCOL:
-    :PROPERTIES:
-    :BEAMER_col: 0.5
-    :END:
-
-#+CAPTION: /Interupts/ chegam ao /userspace/ *só* como notificações [cite:@heiser2026course].
-#+ATTR_LATEX: :width \linewidth
-[[./img/seL4_irq.png]]
-
-** Untyped Memory
+** Componentes do Microkit
 
 *** Propriedades :BMCOL:B_block:
     :PROPERTIES:
@@ -982,22 +329,530 @@ digraph frames {
     :END:
 
 #+ATTR_BEAMER: :overlay +-
-+ Depois do /boot/ o kernel não tem /heap/: toda a memória livre é entregue a uma
-  /root task/ como capabilities /Untyped/.
-+ =Untyped_Retype= transforma memória crua em objetos (/TCB/, /CNode/, /Frame/,
-  ...), sempre zerada.
-  + No Microkit isso é feito em /build time/.
-+ =Revoke= na Untyped destrói tudo o que foi derivado dela: a memória volta
-  para quem tinha a autoridade.
++ É um /framework/ para construir sistemas com seL4, que oculta boa parte da complexidade.
++ Simplifica a programação ao impor um modelo de tratamento de eventos.
++ Acaba forçando uma arquitetura estática. 
+
+# No momento da configuração do sistema, todos os componentes e seus Communication Channels autorizados são conhecidos.
+  
+*** Diagrama :BMCOL:
+    :PROPERTIES:
+    :BEAMER_col: 0.4
+    :END:
+
+#+CAPTION: Como as abstrações providas pelo Microkit interagem umas com as outras [cite:@heiser2026whitepaper].
+#+ATTR_LATEX: :width \linewidth
+[[./img/seL4_03.png]]
+
+** Protection Domains (PDs)
+
+*** Propriedades :BMCOL:B_block:
+    :PROPERTIES:
+    :BEAMER_col: 0.6
+    :END:
+
+#+ATTR_BEAMER: :overlay +-
++ Um ambiente para executar código em userspace. Por padrão, um PD só executa o próprio código e nada mais.
++ Pontos de entrada: =init=, =notified=, =protected= (opcional).
++ Outro ponto de entrada (=fault=) é necessário caso o *PD* tenha filhos.
++ Durante o boot de um sistema com Microkit, todos os PDs configurados executam o ponto de entrada =init=.
 
 *** Diagrama :BMCOL:
     :PROPERTIES:
     :BEAMER_col: 0.4
     :END:
 
-#+CAPTION: Uma árvore de derivação de capabilities [cite:@heiser2026whitepaper].
+#+CAPTION: Fluxograma dos estados de um PD [cite: @microkitmanual]. Basicamente um /loop/ de eventos.
+[[./img/event_loop.png]]
+
+** Communication Channels (CC)
+
+*** Propriedades :BMCOL:B_block:
+    :PROPERTIES:
+    :BEAMER_col: 0.6
+    :END:
+
+#+ATTR_BEAMER: :overlay +-
++ Comunicação bidirecional entre dois PDs.
++ Comunicação síncrona (=PPCs=) e assíncrona (=Notifications=).
+
+*** Diagrama :BMCOL:
+    :PROPERTIES:
+    :BEAMER_col: 0.5
+    :END:
+
+#+NAME: cc-diagram
+#+BEGIN_SRC dot :file ./img/cc_diagram.png :cmdline -Kdot -Tpng :exports results
+direction: down
+
+style.fill: transparent
+
+classes: {
+  pd: {
+    width: 180
+    height: 95
+    style: {
+      border-radius: 8
+      stroke: "#000000"
+      stroke-width: 2
+      font-color: "#000000"
+      font-size: 14
+      bold: true
+    }
+  }
+}
+
+pd1: "Protection\nDomain (PD)" {
+  class: pd
+  style.fill: "#C8E6C9"
+}
+
+pd2: "Protection\nDomain (PD)" {
+  class: pd
+  style.fill: "#FFE0B2"
+}
+
+pd1 <-> pd2: "Communication\nChannel (CC)" {
+  style: {
+    stroke: "#000000"
+    stroke-width: 3
+    font-color: "#000000"
+    font-size: 13
+    bold: true
+  }
+}
+#+END_SRC
+
 #+ATTR_LATEX: :width \linewidth
-[[./img/seL4_capability_tree.png]]
+#+RESULTS: cc-diagram
+[[file:./img/cc_diagram.png]]
+
+
+** Notification (I)
+
+*** Propriedades :BMCOL:B_block:
+    :PROPERTIES:
+    :BEAMER_col: 0.6
+    :END:
+
+#+ATTR_BEAMER: :overlay +-
++ Um PD notifica outro PD sobre algum evento.
+
+*** Diagrama :BMCOL:
+    :PROPERTIES:
+    :BEAMER_col: 0.5
+    :END:
+
+#+NAME: notification-diagram
+#+BEGIN_SRC dot :file ./img/notification_diagram.png :cmdline -Kdot -Tpng :exports results
+digraph sel4_notification {
+    rankdir=TB;
+    node [fontname="Helvetica", fontsize=12];
+    edge [fontname="Helvetica", fontsize=10];
+
+    // Camada superior: Protection Domains com flags de Notification
+    {
+        rank=same;
+        pd_green [
+            shape=box, 
+            style="filled,rounded", 
+            fillcolor="#C8E6C9", 
+            label="Protection\nDomain (PD #1)\n\n🚩 🟩 🟦 🟥",
+            width=2.5, 
+            height=1.2
+        ];
+        
+        pd_orange [
+            shape=box, 
+            style="filled,rounded", 
+            fillcolor="#FFE0B2", 
+            label="Protection\nDomain (PD #2)\n\n🚩 🟧 🟦 🟥",
+            width=2.5, 
+            height=1.2
+        ];
+    }
+
+    // Camada inferior: Memory Region
+    {
+        rank=same;
+        mr [
+            shape=box, 
+            style="filled,rounded", 
+            fillcolor="#B0BEC5", 
+            label="MR\n(Memory Region)",
+            width=2, 
+            height=0.8
+        ];
+    }
+
+    // Linhas tracejadas mapeando a MR nos dois Protection Domains
+    pd_green -> mr [style=dashed, dir=none, constraint=true];
+    pd_orange -> mr [style=dashed, dir=none, constraint=true];
+
+    // Seta do sinal de Notification do PD laranja para o PD verde
+    pd_orange -> pd_green [
+        color="#FF8C00", 
+        penwidth=2.5, 
+        constraint=false, 
+        label=" notify ", 
+        style="solid"
+    ];
+}
+#+END_SRC
+
+#+CAPTION: O PD 2 notifica o PD 1 sobre uma operação =write= na MR.
+#+ATTR_LATEX: :width 0.8\linewidth
+#+RESULTS: notification-diagram
+[[file:./img/notification_diagram.png]]
+
+** Notification (II)
+
+#+NAME: notification-diagram-2
+#+BEGIN_SRC dot :file ./img/notification_diagram_2.png :cmdline -Kdot -Tpng :exports results
+  digraph seL4_Architecture {
+      graph [
+          rankdir=TD,
+          nodesep=1,
+          ranksep=0.7,
+          fontname="Arial"
+      ];
+
+      node [
+          fontname="Arial-Bold",
+          fontsize=14,
+          fontcolor=white,
+          style=filled,
+          shape=box
+      ];
+
+      edge [
+          fontname="Arial-Bold",
+          fontsize=12,
+          color=black,
+          penwidth=1.8
+      ];
+
+      // Nós
+      CLIENT [label="CLIENTE", fillcolor="#0B7F9C", width=1.8, height=0.75, fixedsize=true];
+      DRIVER [label="DRIVER", fillcolor="#0B7F9C", width=1.8, height=0.75, fixedsize=true];
+      seL4   [label="seL4", fillcolor="#2EAD33", width=4, height=0.45, fixedsize=true];
+      DEVICE [label="DISPOSITIVO", fillcolor="#000000", width=1.4, height=0.6, fixedsize=true];
+
+      // Alinhamento horizontal no topo
+      { rank=same; CLIENT; DRIVER; }
+
+      // Arestas invisíveis para fixar a ordem vertical (Topo -> Meio -> Base)
+      DRIVER -> seL4 -> DEVICE [style=invis];
+
+      // Conexões
+      CLIENT -> DRIVER [dir=both, label=" Channel "];
+      seL4 -> DRIVER   [label=" Notification "];
+      DEVICE -> seL4   [label=" IRQ "];
+      DRIVER -> DEVICE [label=" MR Access ", splines=true];
+  }
+#+END_SRC
+
+#+CAPTION: /IRQs/ também são modelados como eventos.
+#+ATTR_LATEX: :width 0.6\linewidth
+#+RESULTS: notification-diagram-2
+[[file:./img/notification_diagram_2.png]]
+
+** Protected Procedure Calls (PPCs)
+
+*** Propriedades :BMCOL:B_block:
+    :PROPERTIES:
+    :BEAMER_col: 0.5
+    :END:
+
+#+ATTR_BEAMER: :overlay +-
++ Permite que um PD chame código de outro PD.
++ O PD que faz a chamada precisa *confiar* no outro PD.
+
+*** Diagrama :BMCOL:
+    :PROPERTIES:
+    :BEAMER_col: 0.5
+    :END:
+
+#+NAME: ppc-diagram
+#+BEGIN_SRC dot :file ./img/ppc_diagram.png :cmdline -Kdot -Tpng :exports results
+digraph ppc_subgraphs {
+    rankdir=LR;
+    node [fontname="Helvetica", fontsize=12];
+    edge [fontname="Helvetica", fontsize=10];
+
+    // Protection Domain à esquerda (subgrafo do Server)
+    subgraph cluster_server {
+        label="Protection Domain (Server)";
+        style="filled,rounded";
+        fillcolor="#2196F3"; // Fundo azul
+        color="#1976D2";
+        fontcolor=white;
+        margin=15;
+
+        server_code [
+            shape=box, 
+            style="filled,rounded", 
+            fillcolor="#0a192f", 
+            fontcolor=white, 
+            label="f() {\n    ...\n}",
+            width=1.5,
+            height=1.2
+        ];
+    }
+
+    // Protection Domain à direita (subgrafo do Client)
+    subgraph cluster_client {
+        label="Protection Domain (Client)";
+        style="filled,rounded";
+        fillcolor="#B0BEC5"; // Fundo cinza
+        color="#78909C";
+        fontcolor=black;
+        margin=15;
+
+        client_code [
+            shape=box, 
+            style="filled,rounded", 
+            fillcolor="#ECEFF1", 
+            fontcolor=black, 
+            label="f(..);\n",
+            width=1.5,
+            height=1.2
+        ];
+    }
+
+    // Aresta do nó do subgrafo Client para o nó do subgrafo Server
+    client_code -> server_code [
+        label=" Protected Procedure\n Call (PPC) ",
+        color="#333333", 
+        penwidth=2.0, 
+        style="solid",
+        arrowhead="vee"
+    ];
+}
+#+END_SRC
+
+#+CAPTION: PDs que proveem um handler =protected()= são chamados de *servidores*; os PDs que invocam =ppcall()= são chamados de *clientes*.
+#+ATTR_LATEX: :width 0.8\linewidth
+#+RESULTS: ppc-diagram
+[[file:./img/ppc_diagram.png]]
+
+
+** SDF - System Description File (I)
+
+*** Propriedades :BMCOL:B_block:
+    :PROPERTIES:
+    :BEAMER_col: 0.4
+    :END:
+
+#+ATTR_BEAMER: :overlay +-
++ Um arquivo XML que serve de entrada para o Microkit.
++ Declara todos os =PDs=, =MRs=, =Channels=, =priorities=, e =budgets=.
++ A raiz (=system=) oferece suporte para três elementos: =protected_domain=,
+  =memory_region=, =channel=.
++ Todos os recursos são conhecidos em tempo de compilação.
+
+*** Diagrama :BMCOL:
+    :PROPERTIES:
+    :BEAMER_col: 0.6
+    :END:
+
+#+CAPTION: Exemplo básico de como configurar um SDF, com apenas um PD e uma MR.
+#+begin_src xml
+<?xml version="1.0" encoding="UTF-8"?>
+<system>
+  <memory_region name="rtc" size="0x1000"
+                 phys_addr="0x9010000" />
+  <protection_domain name="timer_driver">
+    <program_image path="timer_driver.elf" />
+    <map mr="rtc" vaddr="0x2000000"
+         perms="rw" cached="false"
+         setvar_vaddr="rtc_base_vaddr" />
+  </protection_domain>
+</system>
+#+end_src
+
+** SDF - System Description File (II)
+
+#+CAPTION: O arquivo /SDF/ é usado para alocar objetos do kernel e gerar as /syscalls/ necessárias para fazer o /bootstrap/ do sistema.
+#+ATTR_LATEX: :width \linewidth
+[[./img/seL4_05.png]]
+
+* A saga do Erlang
+
+** Erlang?
+
+#+ATTR_BEAMER: :overlay +-
+- Processos leves possuem heaps privados e estado mutável.
+- Processos se comunicam enviando termos imutáveis para mailboxes.
+- Schedulers interrompem processos usando /reduction couting/.
+- Links e monitores expõem falhas como sinais, não como corrupção de memória compartilhada.
+
+** Erlang/OTP: Let it Crash / Let it Heal
+
+*** Árvore de Supervisão :BMCOL:
+    :PROPERTIES:
+    :BEAMER_col: 0.6
+    :END:
+
+#+NAME: supervision-tree
+#+BEGIN_SRC d2 :file ./img/supervision_tree.png :cmdline --layout=elk :exports results
+direction: down
+
+classes: {
+  app_node: {
+    shape: circle
+    width: 44
+    height: 44
+    style: {
+      fill: "#DC2626"
+      stroke: "#991B1B"
+      stroke-width: 2
+      font-size: 14
+      bold: true
+      font-color: "#FFFFFF"
+    }
+  }
+  sup_mid: {
+    shape: circle
+    width: 56
+    height: 56
+    style: {
+      fill: "#DBEAFE"
+      stroke: "#2563EB"
+      stroke-width: 2
+      font-size: 16
+      bold: true
+    }
+  }
+  sup_leaf: {
+    shape: circle
+    width: 50
+    height: 50
+    style: {
+      fill: "#E0E7FF"
+      stroke: "#4F46E5"
+      stroke-width: 2
+      font-size: 15
+      bold: true
+    }
+  }
+  worker: {
+    shape: circle
+    width: 44
+    height: 44
+    style: {
+      fill: "#F8FAFC"
+      stroke: "#475569"
+      stroke-width: 2
+      font-size: 13
+      bold: true
+    }
+  }
+  crashed_worker: {
+    shape: circle
+    width: 44
+    height: 44
+    style: {
+      fill: "#FECACA"
+      stroke: "#DC2626"
+      stroke-width: 2
+      font-size: 16
+    }
+  }
+}
+
+# Level 0: Application root (red dot)
+app: "APP" {
+  class: app_node
+}
+
+# Level 1: Two primary supervisors under the application
+sup_a: "S1" {class: sup_mid}
+sup_b: "S2" {class: sup_mid}
+
+app -> sup_a
+app -> sup_b
+
+# Level 2: Smaller supervisors under S1 and S2
+sup_a1: "S1a" {class: sup_leaf}
+sup_a2: "S1b" {class: sup_leaf}
+sup_b1: "S2a" {class: sup_leaf}
+sup_b2: "S2b" {class: sup_leaf}
+
+sup_a -> sup_a1
+sup_a -> sup_a2
+sup_b -> sup_b1
+sup_b -> sup_b2
+
+# Level 3: Worker processes under each leaf supervisor
+w1: "W1" {class: worker}
+w2: "W2" {class: worker}
+w3: "🔥" {class: crashed_worker}
+w4: "W4" {class: worker}
+w5: "W5" {class: worker}
+w6: "W6" {class: worker}
+w7: "W7" {class: worker}
+w8: "W8" {class: worker}
+
+sup_a1 -> w1
+sup_a1 -> w2
+sup_a2 -> w3: {
+  style: {
+    stroke: "#DC2626"
+    stroke-dash: 4
+  }
+}
+sup_a2 -> w4
+sup_b1 -> w5
+sup_b1 -> w6
+sup_b2 -> w7
+sup_b2 -> w8
+#+END_SRC
+
+#+ATTR_LATEX: :width 0.8\linewidth
+#+RESULTS: supervision-tree
+[[file:./img/supervision_tree.png]]
+
+*** Talk                                                    :BMCOL:B_block:
+    :PROPERTIES:
+    :BEAMER_col: 0.4
+    :END:
+
+[[file:./img/2025_talk.svg]]
+
+** Analogias
+
+| seL4 / Microkit                       | Erlang / OTP               | Ideia compartilhada         |
+|---------------------------------------+----------------------------+-----------------------------|
+| Protection Domain                     | Processo BEAM              | Estado mutável isolado      |
+| Communication Channel / Endpoint      | Protocolo de mensagens     | Comunicação explícita       |
+| Tratamento de Falhas (/Parent/ / /Child/) | Supervisor OTP             | Recuperação fora do filho   |
+| Scheduling Context                    | /Reduction counting/ | Limita um turno de execução |
+| Capability                            | PID / nome registrado      | Referência a outra entidade |
+
+** Kry10 e as exigências do ERTS
+
+*** Propriedades :BMCOL:B_block:
+    :PROPERTIES:
+    :BEAMER_col: 0.5
+    :END:
+
+#+ATTR_BEAMER: :overlay +-
++ /Threads/: /schedulers/, /dirty schedulers/, /async threads/.
++ /Polling/: =epoll= para sockets e para o console.
++ Tempo: relógio monotônico *e* =CLOCK_REALTIME=.
++ Entropia: =getrandom= para /seed/, =rand= e =make_ref/0=.
++ /Filesystem/: o /code loader/ precisa ler =.beam= e o /boot script/.
++ Sockets: o driver =inet=, por baixo do =gen_tcp=.
+
+*** Diagrama :BMCOL:B_block:
+    :PROPERTIES:
+    :BEAMER_col: 0.5
+    :END:
+
+#+CAPTION:[[https://www.youtube.com/watch?v=cmt9ucvPlJ4][seL4 and BEAM: A match made in Erlang (Ihor Kuz)]] 
+#+ATTR_LATEX: :width \linewidth
+[[./img/code_beam_talk.jpeg]]
 
 * LionsOS (Mecanismo \rightarrow Sistema)
 
@@ -1018,7 +873,7 @@ digraph frames {
     :BEAMER_col: 0.4
     :END:
 
-#+CAPTION: John Lions: cientista da compução australiano.
+#+CAPTION: John Lions: cientista da computação australiano.
 #+ATTR_LATEX: :width \linewidth
 [[./img/john_lions.jpeg]]
 
@@ -1030,11 +885,11 @@ digraph frames {
     :END:
 
 #+ATTR_BEAMER: :overlay +-
-+ Projeto do grupo [[https://trustworthy.systems/projects/LionsOS/][Trustworthy Systems]] (UNSW Sydney): que buscar melhorar a
-  ergonomia de projetos que dependem do seL4 [cite: @heiser2025lionsos].
++ Projeto do grupo [[https://trustworthy.systems/projects/LionsOS/][Trustworthy Systems]] (UNSW Sydney) que busca melhorar a
+  ergonomia de projetos dependentes do seL4 [cite: @heiser2025lionsos].
 + Você começa com uma folha em branco e escolhe os componentes, os
   sistemas de I/O e os clientes [cite: @velickovic2024lionsos].
-+ Ainda é um projeto experimental, *os mantenendores estão trabalhando na verificação*.
++ Ainda é um projeto experimental, *os mantenedores estão trabalhando na verificação*.
 
 *** Diagrama :BMCOL:
     :PROPERTIES:
@@ -1075,44 +930,16 @@ digraph frames {
 + Nenhum /driver/ novo, nenhuma implementação TCP/IP nova, nenhuma libc nova.
 + Sobrou exatamente um problema: *adaptar o ERTS*.
 
-** As exigências do ERTS
-
-*** Propriedades :BMCOL:B_block:
-    :PROPERTIES:
-    :BEAMER_col: 0.5
-    :END:
-
-#+ATTR_BEAMER: :overlay +-
-+ /Threads/: /schedulers/, /dirty schedulers/, /async threads/.
-+ /Polling/: =epoll= para sockets e para o console.
-+ Tempo: relógio monotônico *e* =CLOCK_REALTIME=.
-+ Entropia: =getrandom= para /seed/, =rand= e =make_ref/0=.
-+ /Filesystem/: o /code loader/ precisa ler =.beam= e o /boot script/.
-+ Sockets: o driver =inet=, por baixo do =gen_tcp=.
-
-*** Diagram :BMCOL:B_block:
-    :PROPERTIES:
-    :BEAMER_col: 0.5
-    :END:
-
-#+CAPTION:[[https://www.youtube.com/watch?v=cmt9ucvPlJ4][seL4 and BEAM: A match made in Erlang (Ihor Kuz)]] 
-#+ATTR_LATEX: :width \linewidth
-[[./img/code_beam_talk.jpeg]]
-
 ** A camada POSIX do LionsOS
 
 #+ATTR_BEAMER: :overlay +-
 + A =libc= é um /fork/ do =musl= \rightarrow recompilar o ERTS.
-+ Já vinha pronto: =clock_gettime= (timer sDDF), =nanosleep= (via /cothreads/),
++ Já estavam disponíveis: =clock_gettime= (timer sDDF), =nanosleep= (via /cothreads/),
   =openat=, FAT =filesystem=, e /sockets/ sobre o =lwIP=.
 
-# *Sem essa camada, portar o ERTS começaria escrevendo uma libc.*
+* Citadel: BEAM sobre uma fundação verificada
 
-* Chrysopolis: BEAM sobre uma fundação verificada
-
-** Chrysopolis: "Golden City"
-
-** Por que?
+** Citadel: O experimento
 
 *** Kuz :BMCOL:B_block:
     :PROPERTIES:
@@ -1123,69 +950,88 @@ Ihor Kuz (Kry10), seL4 Summit 2022 e 2023 [cite: @kuz2022beam; @kuz2023crashing]
 
 #+begin_center
 \large *BEAM* = prevenir + recuperar \\
-\large *seL4* = conter
+\large *seL4* = isolamento
 #+end_center
 
-*** Chrysopolis :BMCOL:B_block:
+*** Motivos :BMCOL:B_block:
     :PROPERTIES:
     :BEAMER_col: 0.55
     :END:
 
 #+ATTR_BEAMER: :overlay +-
-+ A integração da Kry10 não foi publicada como base aberta e reproduzível.
-+ *Chrysopolis*: reimplementação *aberta* da ponte ERTS $\leftrightarrow$ seL4,
-  sobre Microkit e LionsOS.
-+ Objetivo: uma fundação *verificável* para Erlang, Elixir e Gleam.
-
-# REIMPLEMENTAÇÃO ABERTA, não fork.
-
-** Motivação
-
-*** Bullet Points :BMCOL:B_block:
-    :PROPERTIES:
-    :BEAMER_col: 0.5
-    :END:
-
-+ Eu já estava realizando experimentos com Nix e o seL4.
-+ A Gambiconf estendeu o /Call for Papers/ em duas semanas.
-+ Eu estava desempregado.
-
-*** Meme :BMCOL:B_block:
-    :PROPERTIES:
-    :BEAMER_col: 0.5
-    :BEAMER_envargs: <1->
-    :END:
-
-#+ATTR_LATEX: :width 0.7\linewidth
-[[./img/meme.jpeg]]
++ A integração da Kry10 não foi publicada como uma base de código aberta e reproduzível.
++ Por que não?
 
 ** Resultado
 
-*** Stack :BMCOL:
+*** Pilha :BMCOL:
     :PROPERTIES:
     :BEAMER_col: 0.5
     :END:
 
 #+NAME: tech-stack
-#+BEGIN_SRC dot :file ./img/tech_stack.png :cmdline -Kdot -Tpng :exports results
-digraph TechStackBlock {
-    node [shape=plaintext, fontname="Helvetica,Arial,sans-serif"];
+#+BEGIN_SRC d2 :file ./img/tech_stack.png :cmdline --layout=elk :exports results
+  classes: {
+    layer: {
+      width: 340
+      height: 64
+      style: {
+        font-color: "#ffffff"
+        font-size: 16
+        bold: true
+        stroke: "#ffffff"
+        stroke-width: 1
+      }
+    }
+  }
 
-    stack [label=<
-        <TABLE BORDER="0" CELLBORDER="1" CELLSPACING="1" CELLPADDING="20">
-            <TR><TD BGCOLOR="#0F172A" PORT="f0"><FONT COLOR="#FFFFFF"><B>Erlang / OTP</B></FONT></TD></TR>
-            <TR><TD BGCOLOR="#1D4ED8" PORT="f1"><FONT COLOR="#FFFFFF"><B>ERTS</B> <FONT POINT-SIZE="9">(OTP 28, +S 1:1)</FONT></FONT></TD></TR>
-            <TR><TD BGCOLOR="#2563EB" PORT="f2"><FONT COLOR="#FFFFFF"><B>Gambiarra </B> <FONT POINT-SIZE="9">(Chrysopolis)</FONT></FONT></TD></TR>
-            <TR><TD BGCOLOR="#047857" PORT="f3"><FONT COLOR="#FFFFFF"><B>LionsOS </B> <FONT POINT-SIZE="9">(musl, lwIP, FAT, sDDF)</FONT></FONT></TD></TR>
-            <TR><TD BGCOLOR="#059669" PORT="f4"><FONT COLOR="#FFFFFF"><B>Microkit </B> <FONT POINT-SIZE="9">(PDs, canais, SDF)</FONT></FONT></TD></TR>
-            <TR><TD BGCOLOR="#10B981" PORT="f5"><FONT COLOR="#FFFFFF"><B>seL4</B></FONT></TD></TR>
-            <TR><TD BGCOLOR="#D97706" PORT="f6"><FONT COLOR="#FFFFFF"><B>AArch64 / QEMU virt</B></FONT></TD></TR>
-        </TABLE>
-    >];
-}
+  stack: "" {
+    grid-rows: 7
+    grid-columns: 1
+    grid-gap: 4
+    style: {
+      fill: "#ffffff"
+      stroke: transparent
+    }
+
+    f0: "Erlang / OTP" {
+      class: layer
+      style.fill: "#0F172A"
+    }
+
+    f1: "ERTS (OTP 29, +S 1:1)" {
+      class: layer
+      style.fill: "#1D4ED8"
+    }
+
+    f2: "Gambiarra" {
+      class: layer
+      style.fill: "#2563EB"
+    }
+
+    f3: "LionsOS (musl, lwIP, FAT, sDDF)" {
+      class: layer
+      style.fill: "#047857"
+    }
+
+    f4: "Microkit (PDs, Communication Channels, SDF)" {
+      class: layer
+      style.fill: "#059669"
+    }
+
+    f5: "seL4" {
+      class: layer
+      style.fill: "#10B981"
+    }
+
+    f6: "AArch64 / QEMU virt" {
+      class: layer
+      style.fill: "#D97706"
+    }
+  }
 #+END_SRC
 
-#+ATTR_LATEX: :width 0.45\linewidth
+#+ATTR_LATEX: :width 0.8\linewidth
 #+RESULTS: tech-stack
 [[file:./img/tech_stack.png]]
 
@@ -1194,15 +1040,15 @@ digraph TechStackBlock {
     :BEAMER_col: 0.5
     :END:
 
-ERTS é linkado estaticamente à =libc.a= do LionsOS, dentro do PD =beam_server=:
+O ERTS é vinculado estaticamente à =libc.a= do LionsOS, dentro do PD =beam_server=:
 
 #+ATTR_BEAMER: :overlay +-
 + Uma /syscall/ vira *chamada de função*.
-+ I/O vira *filas + notificações* (SDF).
-+ Consultas para tempo viram *uma PPC* ao =timer_driver=.
++ I/O \rightarrow *filas + Notifications* (SDF).
++ Consultas de tempo viram *uma PPC* ao =timer_driver=.
 + Módulos OTP chegam de uma partição *FAT*.
 
-** Demo #1
+** Demonstração #1
 
 #+LATEX: \scriptsize
 #+begin_src shell
@@ -1210,154 +1056,338 @@ ERTS é linkado estaticamente à =libc.a= do LionsOS, dentro do PD =beam_server=
 #+end_src
 
 
-** Um pacote até =gen_tcp:recv=
+** Como o pacote da demo chegou ao =gen_tcp:recv=
 
-#+NAME: gen-tcp-diagram
-#+BEGIN_SRC dot :file ./img/gen_tcp_diagram.png :cmdline -Kdot -Tpng :exports results
-digraph gen_tcp {
-    rankdir=LR;
-    bgcolor="transparent";
-    nodesep=0.35;
-    ranksep=0.35;
-
-    node [
-        shape=box,
-        style="filled,rounded",
-        fontname="Helvetica-Bold",
-        fontsize=16,
-        height=0.7,
-        penwidth=1.5,
-        color="#000000"
-    ];
-    edge [fontname="Helvetica", fontsize=14, penwidth=1.8];
-
-    nic    [label="NIC", fillcolor="#000000", fontcolor=white];
-    driver [label="eth_driver", fillcolor="#FFE0B2"];
-    virt   [label="net_virt_rx", fillcolor="#FFE0B2"];
-    copy   [label="net_copy", fillcolor="#FFE0B2"];
-    beam   [label="beam_server\nlwIP + ERTS\ngen_tcp:recv", fillcolor="#C8E6C9"];
-    timer  [label="timer_driver", fillcolor="#B0BEC5"];
-
-    nic -> driver [label=" IRQ "];
-    driver -> virt [label=" fila "];
-    virt -> copy [label=" fila "];
-    copy -> beam [label=" fila "];
-    beam -> timer [label=" PPC ", style=dashed, color="#555555"];
-
-    { rank=same; beam; timer; }
-}
-#+END_SRC
-
-#+CAPTION: Cada caixa é um PD isolado. "fila" = memória compartilhada + notificação.
-#+ATTR_LATEX: :width \linewidth
-#+RESULTS: gen-tcp-diagram
+#+ATTR_LATEX: :width 0.92\linewidth
 [[file:./img/gen_tcp_diagram.png]]
 
 #+ATTR_BEAMER: :overlay +-
-+ Cada PD tem a memória e os canais que lhes convém, declarados no SDF.
-+ Se o =eth_driver= cair, o =root= reinicia só ele, e o =beam__server= continua de pé.
++ Cada serviço é um PD isolado.
++ "Fila" \rightarrow *Memory Region (MR)* compartilhada + sinal de aviso (*Notification*).
++ /Capabilities/ restringem a autoridade de cada componente.
++ Uma falha em um driver não precisa derrubar a aplicação BEAM que o utiliza.
 
-** Nix 
+* Testes Baseados em Propriedades
 
-*** Nix :BMCOL:B_block:
+** Nix builds \rightarrow Hypothesis breaks
+
+#+NAME: testbed-loop
+#+BEGIN_SRC d2 :file ./img/testbed_loop.png :cmdline --layout=elk :exports results
+direction: right
+
+classes: {
+  node: {
+    width: 205
+    height: 68
+    style: {
+      border-radius: 8
+      stroke-width: 2
+      font-size: 15
+    }
+  }
+  phase: {
+    style: {
+      border-radius: 12
+      stroke-width: 2
+      font-size: 16
+      bold: true
+    }
+  }
+}
+
+build: "Build único" {
+  class: phase
+  style.fill: "#DBEAFE"
+  direction: down
+
+  inputs: "Inputs fixados" { class: node }
+  nix: "Nix" {
+    class: node
+    style.fill: "#BFDBFE"
+  }
+  artifacts: "Imagem + disco FAT\n+ manifesto da ABI" { class: node }
+
+  inputs -> nix -> artifacts
+}
+
+generated: "Um exemplo" {
+  class: phase
+  style.fill: "#FFEDD5"
+  direction: down
+
+  hypothesis: "Hypothesis\n+ steering pelo modelo" {
+    class: node
+    style.fill: "#FED7AA"
+  }
+  run: "Run\nblkdebug plan + Program" { class: node }
+
+  hypothesis -> run
+}
+
+testbed: "chryso_testbed" {
+  class: phase
+  style.fill: "#F3E8FF"
+  direction: right
+
+  model: "Model.expect(step)\noutcomes permitidos" {
+    class: node
+    style.fill: "#E9D5FF"
+  }
+  interpreter: "Interpreter.perform(step)\nQMP + shell + Root" {
+    class: node
+    style.fill: "#DDD6FE"
+  }
+  qemu: "QEMU: imagem real\nqcow2 overlay + blkdebug" {
+    class: node
+    style.fill: "#DCFCE7"
+  }
+  judge: "Comparar\noutcome tipado é permitido" {
+    class: node
+    style.fill: "#FDE68A"
+  }
+  decision: "Válido: Model.after\nFalha: shrink + novo boot" {
+    class: node
+    style.fill: "#FECACA"
+  }
+
+  interpreter <-> qemu: "ações / outcomes tipados"
+  model -> judge: "permitidos"
+  interpreter -> judge: "observado"
+  judge -> decision
+}
+
+build.artifacts -> testbed.qemu: "manifesto de store paths"
+generated.run -> testbed.model: "expect"
+generated.run -> testbed.interpreter: "perform"
+#+END_SRC
+
+#+ATTR_LATEX: :width 0.98\linewidth
+#+RESULTS: testbed-loop
+[[file:./img/testbed_loop.png]]
+
+#+ATTR_BEAMER: :overlay +-
++ O Nix prepara, uma única vez, o sistema real que será testado.
++ O Hypothesis cria cenários, o QEMU executa cada um em uma cópia nova.
++ Se algo sai diferente do esperado, o Hypothesis simplifica o cenário até
+  encontrar o menor exemplo que ainda falha.
+
+# O modelo define os resultados permitidos
+# o interpretador relata o que o guest real fez
+# Pré-condições geram programas de falha habilitados, e cada passo é verificado.
+
+** Bug no driver?
+
+#+ATTR_BEAMER: :overlay +-
++ Hypothesis injetou erros de disco usando =blkdebug= do QMP.
++ Os logs do QEMU mostravam =IOERR= no =virtio-blk=.
++ Uma falha no /driver/ em /userspace/ ocultou esse erro do servidor FAT.
++ O /app/ em Erlang observou chamadas =write/close= bem-sucedidas.
+
+    #+begin_example
+    Antes:  write/close -> ok
+    Depois: write/close -> {error, eio}
+    #+end_example
+
+* Álgebras, Controllers e Operators
+
+** Algebras to the rescue
+
+*** Book :BMCOL:B_block:
+    :PROPERTIES:
+    :BEAMER_col: 0.45
+    :END:
+
+#+ATTR_LATEX: :width 0.8\linewidth
+[[file:./img/add.jpg]]
+
+*** Motivos :BMCOL:B_block:
+    :PROPERTIES:
+    :BEAMER_col: 0.55
+    :END:
+
+#+ATTR_BEAMER: :overlay +-
++ *Contratos antes da implementação:* operações, observações e leis tornam o
+  comportamento preciso e revisável.
++ *Design por derivação, não por remendos:* as equações revelam abstrações
+  ausentes e orientam implementações corretas.
++ *Leis viram testes:* propriedades encontram contraexemplos e protegem
+  refactors e otimizações.
+
+** PID (Teoria de Controle)
+
+*** Controle clássico por realimentação :BMCOL:
+    :PROPERTIES:
+    :BEAMER_col: 0.5
+    :END:
+
+\[
+  e(t)=r(t)-y(t)
+\]
+\[
+  u(t)=K_Pe(t)+K_I\!\int e(t)\,dt+K_D\frac{de(t)}{dt}
+\]
+
+| Teoria de controle | Reconciliação     |
+|--------------------+-------------------|
+| referência $r$     | estado desejado   |
+| medição $y$        | estado observado  |
+| erro $e$           | lacuna de estado  |
+| controle $u$       | ação solicitada   |
+
+*** Onde termina a analogia :BMCOL:B_block:
     :PROPERTIES:
     :BEAMER_col: 0.5
     :END:
 
 #+ATTR_BEAMER: :overlay +-
-+ Shell de desenvolvimento hermética usando um =flake.nix=.
-+ /Cross-compilation/ do ERTS e da musl =libc.a=.
-+ Monta a partição FAT e a =sel4-beam.img=.
-+ Roda os múltiplos testes de integração com /QEMU VMs/.
+- Ambos medem, comparam e corrigem repetidamente.
+- PID regula sinais numéricos usando termos proporcional, integral e derivativo.
+- A maioria dos controllers escolhe ações discretas, específicas do domínio, sob conhecimento parcial.
 
-*** Diagram :BMCOL:B_block:
+** Operators and Controllers
+
+#+ATTR_LATEX: :font \scriptsize
+| Controller                          | Operator                                |
+|-------------------------------------+-----------------------------------------|
+| Mecanismo de reconciliação          | Conhecimento operacional                |
+| Acompanha estado desejado e observado | Expõe intenção com recursos customizados |
+| Fecha lacunas de estado             | Coordena protocolos do domínio          |
+| Um loop de responsabilidade restrita | Vários controllers cooperantes          |
+
+
+** Um controller reconcilia o estado
+
+*** O loop :BMCOL:
     :PROPERTIES:
-    :BEAMER_col: 0.5
+    :BEAMER_col: 0.52
     :END:
 
-#+ATTR_LATEX: :width \linewidth
-[[./img/nixos_vm_tests.jpeg]]
+#+NAME: reconciliation-loop
+#+BEGIN_SRC d2 :file ./img/reconciliation_loop.png :cmdline --layout=tala :exports results
+direction: down
 
-** Demo #2
+classes: {
+  node_box: {
+    width: 210
+    height: 58
+    style: {
+      font-size: 15
+      bold: true
+      border-radius: 8
+      stroke-width: 2
+    }
+  }
+}
 
-*** Comandos :BMCOL:
+spec: "Estado desejado (spec)" {
+  class: node_box
+  style.fill: "#DBEAFE"
+  style.stroke: "#2563EB"
+}
+
+observe: "1. Observar estado atual" {
+  class: node_box
+  style.fill: "#DCFCE7"
+  style.stroke: "#16A34A"
+}
+
+diff: "2. Comparar (spec vs. atual)" {
+  class: node_box
+  style.fill: "#FEF3C7"
+  style.stroke: "#D97706"
+}
+
+act: "3. Solicitar ajustes à API" {
+  class: node_box
+  style.fill: "#FEE2E2"
+  style.stroke: "#DC2626"
+}
+
+spec -> diff: "referência" {
+  style.stroke-dash: 4
+  style.stroke: "#2563EB"
+}
+
+observe -> diff
+diff -> act: "há diferença"
+diff -> observe: "convergiu" {
+  style.stroke-dash: 3
+  style.stroke: "#64748B"
+}
+act -> observe: "reobservar" {
+  style.stroke: "#DC2626"
+}
+#+END_SRC
+
+#+ATTR_LATEX: :width 0.8\linewidth
+#+RESULTS: reconciliation-loop
+[[file:./img/reconciliation_loop.png]]
+
+*** Semântica :BMCOL:B_block:
     :PROPERTIES:
-    :BEAMER_col: 0.5
+    :BEAMER_col: 0.48
     :END:
-
-#+LATEX: \scriptsize
-#+begin_src shell
-  # tudo
-  nix flake check -L
-
-  # o driver de rede sofre
-  # um fault real e volta
-nix build -L .#checks.x86_64-linux.restart-smoke
-
-#+end_src
-
-*** Propriedades :BMCOL:B_block:
-    :PROPERTIES:
-    :BEAMER_col: 0.5
-    :END:
-
-Vários testes bootam imagens reais no QEMU e verificam a serial:
 
 #+ATTR_BEAMER: :overlay +-
-+ *funciona*: boot, Eshell, RNG, =gen_tcp=.
-+ *quebra*: cada /driver/ sofre um /fault/ real, é reiniciado e o subsistema volta;
-+ *desiste*: sem orçamento, o sistema degrada em vez de travar.
++ *Lê o estado real* no cluster (não confia só em eventos).
++ *Calcula o diff* entre o estado atual e o ~spec~.
++ *Pede apenas o ajuste necessário* para reduzir a diferença.
++ *Reobserva depois:* pedir mudança não garante efeito imediato.
 
-** Zig
+** Dê uma álgebra ao loop
 
-*** Zig :BMCOL:B_block:
-    :PROPERTIES:
-    :BEAMER_col: 0.6
-    :END:
+| Vocabulário   | Pergunta                                                    |
+|---------------+-------------------------------------------------------------|
+| Operações     | O que =observe=, =plan= e =act= podem fazer?                |
+| Observações   | Quais fatos as decisões podem inspecionar?                  |
+| Igualdade     | Quais resultados externamente visíveis contam como iguais?  |
+| Pré-condições | Quando uma equação é válida?                                |
+
+Para o estado desejado $d$, a observação $s$ e as ações planejadas $P(d,s)$:
+
+\begin{align*}
+  s \models d
+    &\Longrightarrow P(d,s) = [\,]
+    &&\text{(uma intenção satisfeita é um ponto fixo)} \\
+  \mathrm{unknown}(\operatorname{act}(a,s))
+    &\Longrightarrow \operatorname{observe}(s)
+    &&\text{(antes de planejar novamente)}
+\end{align*}
 
 #+ATTR_BEAMER: :overlay +-
-+ Build system pro projeto em C.
-+ Faz o links dos nossos /runtime adapters/ com o ERTS.
-+ Gera o SDF (/sdfgen/) como um =build.zig=.
+- Repetição e reordenação exigem leis explícitas, não otimismo.
 
-*** Diagram :BMCOL:B_block:
-    :PROPERTIES:
-    :BEAMER_col: 0.4
-    :END:
+*** Notas do palestrante :noexport:
++ Essas equações especificam a forma do contrato do nosso controller, não
+  garantias da API do Kubernetes.
++ A afirmação não é que equações eliminem falhas ou que testes provem o sistema
+  inteiro. A afirmação é que operações, observações e leis explícitas tornam o
+  comportamento entre camadas revisável, falseável e mais propenso à composição.
 
-#+ATTR_LATEX: :width \linewidth
-[[./img/zig_logo.png]]
+* Conclusão
 
 ** Futuro
 
-*** Ideas                                                   :BMCOL:B_block:
+*** Ideias                                                  :BMCOL:B_block:
     :PROPERTIES:
     :BEAMER_col: 0.6
     :END:
 
-+ Total Zig takeover?
-+ Criar um orquestrador.
-+ Fazer o Karuta/Sakura/RNT rodar no seL4?
++ Controllers e Operators algébricos?
++ C \rightarrow Zig rewrite
 
-*** Diagram :BMCOL:B_block:
+*** Diagrama :BMCOL:B_block:
     :PROPERTIES:
     :BEAMER_col: 0.4
     :END:
 
-#+CAPTION: Rewrite in Karuta?
-#+ATTR_LATEX: :width \linewidth
-[[./img/karuta_logo.png]]
+#+CAPTION: Link do projeto
+[[./img/repo.svg]]
 
 ** Perguntas?
 
-#+begin_center
-\Huge \url{github.com/byzantine-systems/chrysopolis}
-
-\vspace{1em}
-\Large ``Golden City''--- Construída sobre fundações verificadas.
-#+end_center
-
-* Conclusão
+#+ATTR_LATEX: :width 0.3\linewidth
+[[./img/haskell.jpg]]
 
 ** Bibliografia
   :PROPERTIES:
@@ -1366,6 +1396,8 @@ Vários testes bootam imagens reais no QEMU e verificam a serial:
 
 #+print_bibliography:
 
-* Footnotes
+* Notas de rodapé
+
+[fn:2] Para mais informações, verifique a [[https://sel4.systems/Verification/proofs.html][página oficial]] do projeto sobre a prova.
 
 [fn:1] Trusted Computing Base
