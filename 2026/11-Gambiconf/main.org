@@ -221,11 +221,11 @@ implementation of the system's required functionality.
     :END:
 
 #+CAPTION: Uma capability nomeia um objeto e restringe como ele pode ser usado.
-#+ATTR_LATEX: :width \linewidth
+#+ATTR_LATEX: :width 0.4\linewidth
 [[file:./img/seL4_04.png]]
 
 #+CAPTION: CNode é uma estrutura de dados que gerencia capabilities [cite:@heiser2026course].
-#+ATTR_LATEX: :width \linewidth
+#+ATTR_LATEX: :width 0.4\linewidth
 [[./img/seL4_cspace.png]]
 
 *** Notas do palestrante :noexport:
@@ -865,8 +865,8 @@ sup_b2 -> w8
 + Nenhum /driver/ novo, nenhuma implementação TCP/IP nova, nenhuma libc nova.
 + Sobrou exatamente um problema: *adaptar o ERTS*.
   + A =libc= é um /fork/ do =musl= \rightarrow recompilar o ERTS.
-  + Já estavam disponíveis: =clock_gettime= (timer sDDF), =nanosleep= (via /cothreads/),
-  =openat=, FAT =filesystem=, e /sockets/ sobre o =lwIP=.
+  + Já estavam disponíveis: =clock_gettime= (timer sDDF), =nanosleep= (via
+    /cothreads/), =openat=, FAT =filesystem=, e /sockets/ sobre o =lwIP=.
 
 * Citadel: BEAM sobre uma fundação verificada
 
@@ -983,7 +983,7 @@ O ERTS é vinculado estaticamente à =libc.a= do LionsOS, dentro do PD =beam_ser
 
 *** Controle clássico por realimentação :BMCOL:
     :PROPERTIES:
-    :BEAMER_col: 0.5
+    :BEAMER_col: 0.2
     :END:
 
 #+LATEX: \scriptsize
@@ -993,7 +993,7 @@ O ERTS é vinculado estaticamente à =libc.a= do LionsOS, dentro do PD =beam_ser
 
 *** Controle clássico por realimentação :BMCOL:
     :PROPERTIES:
-    :BEAMER_col: 0.5
+    :BEAMER_col: 0.8
     :END:
 
 #+ATTR_LATEX: :width 0.8\linewidth
@@ -1015,7 +1015,7 @@ O ERTS é vinculado estaticamente à =libc.a= do LionsOS, dentro do PD =beam_ser
 ** Nix builds \rightarrow Hypothesis breaks
 
 #+NAME: testbed-loop
-#+BEGIN_SRC d2 :file ./img/testbed_loop.png :cmdline --layout=elk :exports results
+#+BEGIN_SRC d2 :file ./img/testbed_loop.png :cmdline --layout=tala :exports results
 direction: right
 
 classes: {
